@@ -25,7 +25,7 @@ En desarrollo, las llamadas a `/api` se reenvían al backend de Render mediante 
 | **Alertas** | `/api/RiskSituations` |
 | **Analítica** | `/api/analytics/summary`, `/trends`, `/reports` |
 | **Usuarios** | `/api/users` (asignaciones y restablecer contraseña) |
-| **Configuración** | `/api/settings`, `/api/settings/thresholds` |
+| **Configuración** | `/api/settings` |
 
 Para trabajar sin conexión al backend: crear un `.env` con `VITE_USE_MOCKS=true`, que usa datos de ejemplo guardados en memoria (los cambios se pierden al recargar).
 

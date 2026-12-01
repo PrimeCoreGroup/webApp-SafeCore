@@ -11,12 +11,6 @@ type SettingsApi = {
   criticalAlertsEnabled: boolean;
   notifyResponders: boolean;
   manualConfirmation: boolean;
-  thresholds: {
-    temperatureCelsius: number;
-    gasAdcRiseCounts: number;
-    accelerationMagnitudeDeltaCounts: number;
-    impactAlertMilliseconds: number;
-  };
 };
 
 function configuracionDesdeApi(s: SettingsApi): Configuracion {
@@ -26,12 +20,6 @@ function configuracionDesdeApi(s: SettingsApi): Configuracion {
     alertasCriticas: s.criticalAlertsEnabled,
     notificarResponsables: s.notifyResponders,
     confirmacionManual: s.manualConfirmation,
-    umbrales: {
-      temperaturaCelsius: s.thresholds.temperatureCelsius,
-      gasAdcSubida: s.thresholds.gasAdcRiseCounts,
-      aceleracionDelta: s.thresholds.accelerationMagnitudeDeltaCounts,
-      impactoMs: s.thresholds.impactAlertMilliseconds,
-    },
   };
 }
 
@@ -43,7 +31,7 @@ export async function getConfiguracion(): Promise<Configuracion> {
   return configuracionDesdeApi(await api.get<SettingsApi>("/api/settings"));
 }
 
-// PUT /api/settings y PUT /api/settings/thresholds
+// PUT /api/settings
 export async function saveConfiguracion(config: Configuracion): Promise<Configuracion> {
   if (isMock("configuracion")) {
     configuracionMock = structuredClone(config);
@@ -55,12 +43,6 @@ export async function saveConfiguracion(config: Configuracion): Promise<Configur
     criticalAlertsEnabled: config.alertasCriticas,
     notifyResponders: config.notificarResponsables,
     manualConfirmation: config.confirmacionManual,
-  });
-  await api.put("/api/settings/thresholds", {
-    temperatureCelsius: config.umbrales.temperaturaCelsius,
-    gasAdcRiseCounts: config.umbrales.gasAdcSubida,
-    accelerationMagnitudeDeltaCounts: config.umbrales.aceleracionDelta,
-    impactAlertMilliseconds: config.umbrales.impactoMs,
   });
   return getConfiguracion();
 }

@@ -6,5 +6,4 @@ export const mockConfiguracion: Configuracion = {
   alertasCriticas: true,
   notificarResponsables: true,
   confirmacionManual: false,
-  umbrales: { temperaturaCelsius: 40, gasAdcSubida: 100, aceleracionDelta: 200, impactoMs: 1500 },
 };
