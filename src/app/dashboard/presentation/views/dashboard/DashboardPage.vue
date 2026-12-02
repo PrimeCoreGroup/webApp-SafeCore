@@ -11,7 +11,7 @@ import { SEVERIDAD_UI } from "@/app/alertas/presentation/config/alerta-ui";
 import { ESTADO_UBICACION_UI } from "@/app/ubicaciones/presentation/config/ubicacion-ui";
 import { getDashboardData } from "../../../data/dashboard.service";
 
-const { data, loading, error, reload } = useAsyncData(getDashboardData);
+const { data, loading, error, reload } = useAsyncData(getDashboardData, { refrescarCada: 15_000 });
 
 const actividadTone = {
   critica: "bg-red-50 text-danger",

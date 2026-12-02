@@ -11,7 +11,8 @@ import { getAlertas } from "../../../data/alertas.service";
 import { ESTADO_ALERTA_LABEL, SEVERIDAD_UI } from "../../config/alerta-ui";
 import type { EstadoAlerta } from "../../models/alerta";
 
-const { data: alertas, loading, error, reload } = useAsyncData(getAlertas);
+// Se actualiza cada 10 s para mostrar las alertas nuevas del Edge sin recargar
+const { data: alertas, loading, error, reload } = useAsyncData(getAlertas, { refrescarCada: 10_000 });
 
 const filtro = ref<EstadoAlerta | "todas">("todas");
 const opciones: { value: EstadoAlerta | "todas"; label: string }[] = [
