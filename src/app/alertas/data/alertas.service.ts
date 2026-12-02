@@ -2,7 +2,7 @@ import { api, mockResponse } from "@/lib/api";
 import { isMock } from "@/lib/data-sources";
 import { formatFechaHora } from "@/lib/format";
 import { mockAlertas } from "../presentation/data/mock-alertas";
-import type { Alerta, EstadoAlerta, SeveridadAlerta } from "../presentation/models/alerta";
+import type { Alerta, EstadoAlerta, ReconocimientoAlerta, SeveridadAlerta } from "../presentation/models/alerta";
 
 // Usa RiskSituations; con VITE_USE_MOCKS=true usa datos de ejemplo.
 
@@ -15,7 +15,13 @@ type RiskSituationApi = {
   status: string;
   severity: string;
   detectedAt: string;
+  // Campos añadidos para alertas del Edge (opcionales con backends anteriores)
+  description?: string | null;
+  peakAcceleration?: number | null;
+  rmsAcceleration?: number | null;
 };
+
+type AcknowledgementApi = { userId: string; name: string; email: string; acknowledgedAt: string };
 
 type DeviceApi = { id: string; name: string; zoneName: string | null; propertyName: string | null };
 type ComponentApi = { id: string; label: string };
@@ -30,7 +36,7 @@ const EVENTO: Record<string, { titulo: string; descripcion: string }> = {
     descripcion: "Se detectó gas o humo en el ambiente. Verifica la ventilación y la zona afectada.",
   },
   Earthquake: {
-    titulo: "Sismo o impacto",
+    titulo: "Sismo",
     descripcion: "Se detectó un movimiento brusco. Verifica el estado de la edificación y de las personas.",
   },
   SensorFault: {
@@ -57,13 +63,29 @@ const STATUS_RESUELTA = "Resolved";
 
 type Contexto = { nodos: Map<string, { nombre: string; ubicacion: string }>; componentes: Map<string, string> };
 
+const ORIGEN: Record<string, string> = {
+  Sensor: "Detectada automáticamente por un sensor.",
+  Edge: "Evento sísmico clasificado por el gateway Edge del inmueble.",
+  Manual: "Registrada manualmente.",
+};
+
+function tituloEvento(riesgo: RiskSituationApi): string {
+  const base = EVENTO[riesgo.riskType]?.titulo ?? riesgo.riskType;
+  if (riesgo.riskType !== "Earthquake") return base;
+  return riesgo.severity === "Critical" ? "Sismo fuerte" : riesgo.severity === "High" ? "Sismo leve" : base;
+}
+
 function alertaDesdeApi(riesgo: RiskSituationApi, contexto: Contexto): Alerta {
   const evento = EVENTO[riesgo.riskType];
-  const origen = riesgo.origin === "Sensor" ? "Detectada automáticamente por un sensor." : "Registrada manualmente.";
+  const origen = ORIGEN[riesgo.origin] ?? ORIGEN.Manual;
   const nodo = riesgo.deviceId ? contexto.nodos.get(riesgo.deviceId) : undefined;
+  const medicion =
+    riesgo.peakAcceleration != null && riesgo.rmsAcceleration != null
+      ? `Pico ${riesgo.peakAcceleration.toFixed(2)} m/s² · RMS ${riesgo.rmsAcceleration.toFixed(2)} m/s²`
+      : null;
   return {
     id: riesgo.id,
-    evento: evento?.titulo ?? riesgo.riskType,
+    evento: tituloEvento(riesgo),
     severidad: SEVERIDAD[riesgo.severity] ?? "advertencia",
     ubicacion: nodo?.ubicacion ?? "Sin ubicación",
     estado: ESTADO[riesgo.status] ?? "activa",
@@ -71,7 +93,11 @@ function alertaDesdeApi(riesgo: RiskSituationApi, contexto: Contexto): Alerta {
     dispositivo: riesgo.deviceId ? (nodo?.nombre ?? "Nodo") : "Sin nodo asociado",
     dispositivoId: riesgo.deviceId,
     componente: riesgo.componentId ? (contexto.componentes.get(riesgo.componentId) ?? null) : null,
-    descripcion: `${evento?.descripcion ?? "Situación de riesgo detectada."} ${origen}`,
+    descripcion: [riesgo.description, evento?.descripcion ?? "Situación de riesgo detectada.", origen]
+      .filter((parte): parte is string => !!parte)
+      .join(" "),
+    origen: riesgo.origin,
+    medicion,
   };
 }
 
@@ -122,6 +148,16 @@ export async function getAlerta(id: string): Promise<Alerta> {
   }
   const riesgo = await api.get<RiskSituationApi>(`/api/RiskSituations/${id}`);
   return alertaDesdeApi(riesgo, await cargarContexto([riesgo]));
+}
+
+// GET /api/alerts/{id}/acknowledgements: quién confirmó la recepción y cuándo.
+// Con un backend anterior (404) se devuelve una lista vacía.
+export async function getReconocimientos(id: string): Promise<ReconocimientoAlerta[]> {
+  if (isMock("alertas")) return mockResponse([], 0);
+  const lista = await api
+    .get<AcknowledgementApi[]>(`/api/alerts/${id}/acknowledgements`)
+    .catch(() => [] as AcknowledgementApi[]);
+  return lista.map((r) => ({ nombre: r.name || r.email, correo: r.email, fecha: formatFechaHora(r.acknowledgedAt) }));
 }
 
 // PUT /api/RiskSituations/{id} (reenvía los campos actuales; responde 204)

@@ -17,7 +17,7 @@ export default defineConfig(({ mode }) => {
       // Reenvía /api al backend en desarrollo (evita CORS)
       proxy: {
         '/api': {
-          target: env.VITE_PROXY_TARGET || 'https://backend-safecore.onrender.com',
+          target: env.VITE_PROXY_TARGET || 'https://new-backend-safecore.onrender.com',
           changeOrigin: true,
           secure: true,
         },

@@ -11,7 +11,7 @@ import LoadingState from "@/app/shared/components/ui/LoadingState.vue";
 import PageTitle from "@/app/shared/components/ui/PageTitle.vue";
 import { useAsyncData } from "@/app/shared/composables/useAsyncData";
 import { useToast } from "@/app/shared/composables/useToast";
-import { getAlerta, resolverAlerta } from "../../../data/alertas.service";
+import { getAlerta, getReconocimientos, resolverAlerta } from "../../../data/alertas.service";
 import { ESTADO_ALERTA_LABEL, SEVERIDAD_UI } from "../../config/alerta-ui";
 import type { Alerta } from "../../models/alerta";
 
@@ -20,7 +20,9 @@ const router = useRouter();
 const toast = useToast();
 const id = route.params.id as string;
 
-const { data: alerta, loading, error, reload } = useAsyncData(() => getAlerta(id));
+const { data: alerta, loading, error, reload } = useAsyncData(() => getAlerta(id), { refrescarCada: 15_000 });
+// Reconocer no resuelve la alerta: solo registra quién recibió el aviso
+const { data: reconocimientos } = useAsyncData(() => getReconocimientos(id), { refrescarCada: 15_000 });
 
 const confirmando = ref(false);
 const resolviendo = ref(false);
@@ -46,6 +48,7 @@ function filas(a: Alerta): [string, string][] {
     ["Fecha / hora", a.fecha],
     ["Nodo", a.dispositivo],
     ...(a.componente ? ([["Componente", a.componente]] as [string, string][]) : []),
+    ...(a.medicion ? ([["Aceleración", a.medicion]] as [string, string][]) : []),
     ["Estado", ESTADO_ALERTA_LABEL[a.estado]],
   ];
 }
@@ -81,6 +84,17 @@ function filas(a: Alerta): [string, string][] {
           >
             Ver nodo
           </RouterLink>
+
+          <h3 class="mt-6 text-base font-bold">Confirmaciones de recepción</h3>
+          <p v-if="!reconocimientos?.length" class="mt-2 text-sm text-muted">
+            Ningún usuario ha confirmado todavía la recepción desde la aplicación móvil.
+          </p>
+          <ul v-else class="mt-2 divide-y divide-slate-100 text-sm">
+            <li v-for="r in reconocimientos" :key="r.correo + r.fecha" class="flex justify-between gap-4 py-2">
+              <span class="font-semibold">{{ r.nombre }}</span>
+              <span class="text-muted">{{ r.fecha }}</span>
+            </li>
+          </ul>
         </AppCard>
 
         <AppCard v-if="alerta.estado === 'activa'" class="self-start">
